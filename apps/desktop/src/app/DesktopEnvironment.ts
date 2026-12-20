@@ -110,7 +110,8 @@ export function resolveDesktopAppBranding(input: {
   return {
     baseName: APP_BASE_NAME,
     stageLabel,
-    displayName: `${APP_BASE_NAME} (${stageLabel})`,
+    // The fork's packaged app is "T3 Code (Asterisk)" on every channel; macOS matches windows by it.
+    displayName: input.isDevelopment ? `${APP_BASE_NAME} (${stageLabel})` : "T3 Code (Asterisk)",
   };
 }
 
