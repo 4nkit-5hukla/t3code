@@ -2,6 +2,8 @@ import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environ
 import type { DevicePlatform, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
 import { create } from "zustand";
 
+import { forkFeatures } from "./forkFeatures";
+
 export interface PreviewMiniPlayerPosition {
   readonly x: number;
   readonly y: number;
@@ -81,6 +83,7 @@ export const usePreviewMiniPlayerStore = create<PreviewMiniPlayerStoreState>()((
   byThreadKey: {},
   open: (ref, source) =>
     set((state) => {
+      if (!forkFeatures.floatingPreview) return state;
       const threadKey = scopedThreadKey(ref);
       const current = state.byThreadKey[threadKey];
       if (

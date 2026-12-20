@@ -7,7 +7,7 @@ import {
   ThreadId,
 } from "@t3tools/contracts";
 import { Atom, AtomRegistry } from "effect/reactivity";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
 import { browserMiniPlayerSource, usePreviewMiniPlayerStore } from "../../previewMiniPlayerStore";
 import {
@@ -22,6 +22,7 @@ import {
   setActivePreviewTab,
   type ThreadPreviewState,
 } from "../../previewStateStore";
+import { forkFeatures } from "../../forkFeatures";
 import { hostRightPanel, useRightPanelStore } from "../../rightPanelStore";
 import {
   applyDeviceSnapshot,
@@ -35,6 +36,11 @@ import {
   startAgentOpenedPreviews,
   startEnvironmentDeviceWatches,
 } from "./agentOpenedPreviews";
+
+// These cover upstream's floating preview, which this fork turns off in the app.
+beforeAll(() => {
+  forkFeatures.floatingPreview = true;
+});
 
 vi.mock("../../state/entities", () => ({
   readEnvironmentSupportsServerBrowser: () => true,

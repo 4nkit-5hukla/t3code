@@ -8,7 +8,7 @@ import {
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { useDiffPanelStore } from "../diffPanelStore";
@@ -242,6 +242,12 @@ vi.mock("./useSettings", () => ({
 }));
 
 import { useThreadActions } from "./useThreadActions";
+import { forkFeatures } from "../forkFeatures";
+
+// Deleting a thread must also clear upstream's floating preview, which this fork turns off in the app.
+beforeAll(() => {
+  forkFeatures.floatingPreview = true;
+});
 
 function seedThreadPanelState(ref: ScopedThreadRef) {
   useRightPanelStore.getState().show(ref);

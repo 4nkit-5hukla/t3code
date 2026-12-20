@@ -16,6 +16,7 @@ import { writeLocalStorageValue } from "../../hooks/useLocalStorage";
 import type { MessageResolver } from "../../i18n/messages";
 import { commandLabel } from "./KeybindingsSettings.logic";
 import type { ResolvedSettingsScope } from "./settingsScope";
+import { forkFeatures } from "~/forkFeatures";
 
 export type SettingsPath =
   | "/settings/projects"
@@ -1432,12 +1433,16 @@ const SETTINGS_SEARCH_ITEMS = [
       `pr commit links ${SOURCE_CONTROL_HOST_LABELS} browser external click default pull request view panel`,
     ],
   },
-  {
-    id: "browser-auto-show-floating-preview",
-    title: msg("Auto-show floating preview"),
-    to: "/settings/browser",
-    searchTerms: [msg("agent opens browser device simulator pop into view hide")],
-  },
+  ...(forkFeatures.floatingPreview
+    ? [
+        {
+          id: "browser-auto-show-floating-preview",
+          title: msg("Auto-show floating preview"),
+          to: "/settings/browser",
+          searchTerms: [msg("agent opens browser device simulator pop into view hide")],
+        } as const,
+      ]
+    : []),
   {
     id: "automatic-pull",
     title: msg("Automatically pull"),

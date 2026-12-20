@@ -54,6 +54,7 @@ import { openDeviceSetupDialog } from "./ChatOverlayHosts";
 import { previewEnvironment } from "../../state/preview";
 import { useAtomCommand } from "../../state/use-atom-command";
 import type { ChatShortcutCommands } from "./useChatShortcuts";
+import { forkFeatures } from "~/forkFeatures";
 interface RightPanelActionsInput {
   readonly activeThreadRef: ScopedThreadRef | null;
   readonly activeProject: EnvironmentProject | null;
@@ -217,7 +218,8 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
       const source = panelSurfaceMiniPlayerSource(activeRightPanelSurface);
       if (source) {
         floatPanelSurfaceOnClose(activeThreadRef, source, {
-          autoShowFloatingPreview: getClientSettings().browserAutoShowFloatingPreview,
+          autoShowFloatingPreview:
+            forkFeatures.floatingPreview && getClientSettings().browserAutoShowFloatingPreview,
           previewState: readThreadPreviewState(activeThreadRef),
           deviceState:
             source.kind === "device" ? readLoadedDeviceState(activeThreadRef.environmentId) : null,

@@ -15,6 +15,7 @@ import {
 } from "~/hooks/useSettings";
 
 import { resolveResponsiveBrowserViewportSize } from "./browserViewportLayout";
+import { forkFeatures } from "~/forkFeatures";
 
 export interface BrowserDefaults {
   readonly viewport: PreviewViewportSetting;
@@ -38,7 +39,8 @@ const toBrowserDefaults = (settings: {
     viewport: settings.browserDefaultViewport,
     zoomFactor: settings.browserDefaultZoomFactor,
     appearance: settings.browserDefaultAppearance,
-    autoShowFloatingPreview: settings.browserAutoShowFloatingPreview,
+    autoShowFloatingPreview:
+      forkFeatures.floatingPreview && settings.browserAutoShowFloatingPreview,
     profiles,
     profileId:
       profiles.find(

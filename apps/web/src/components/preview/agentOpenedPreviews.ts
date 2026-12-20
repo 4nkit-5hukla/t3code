@@ -40,6 +40,7 @@ import { deviceEnvironment } from "../../state/device";
 import { readEnvironmentSupportsServerBrowser } from "../../state/entities";
 import { environmentSummaries } from "../../state/presentation";
 import { environmentServerConfigsAtom } from "../../state/server";
+import { forkFeatures } from "~/forkFeatures";
 
 /**
  * Shows browsers an agent or another client revealed for a thread: floating
@@ -72,7 +73,14 @@ export function revealServerTabs(
       setActivePreviewTab(threadRef, session.tabId);
       dockFloatingPreviewInPanel(threadRef);
     } else if (!surface || !panel?.isOpen) {
-      usePreviewMiniPlayerStore.getState().open(threadRef, browserMiniPlayerSource(session.tabId));
+      if (forkFeatures.floatingPreview) {
+        usePreviewMiniPlayerStore
+          .getState()
+          .open(threadRef, browserMiniPlayerSource(session.tabId));
+      } else {
+        // With nothing floating over chat, a forced reveal shows the tab in the panel.
+        useRightPanelStore.getState().openBrowser(threadRef, session.tabId);
+      }
     }
   }
 }
@@ -183,7 +191,8 @@ function followThread(threadKey: string, threadRef: ScopedThreadRef): () => void
     const revealed = freshlyRevealedServerTabs(before, next);
     if (revealed.length > 0) {
       revealServerTabs(threadRef, revealed, {
-        autoShowFloatingPreview: getClientSettings().browserAutoShowFloatingPreview,
+        autoShowFloatingPreview:
+          forkFeatures.floatingPreview && getClientSettings().browserAutoShowFloatingPreview,
       });
     }
     if (
@@ -399,7 +408,8 @@ function watchEnvironmentDevices(environmentId: EnvironmentId): () => void {
       if (state === null) return;
       applyDeviceSnapshot(environmentId, state, {
         sheetLayout: window.matchMedia(RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY).matches,
-        autoShowFloatingPreview: getClientSettings().browserAutoShowFloatingPreview,
+        autoShowFloatingPreview:
+          forkFeatures.floatingPreview && getClientSettings().browserAutoShowFloatingPreview,
       });
     },
     { immediate: true },

@@ -118,6 +118,7 @@ import { fileAttachmentTooLargeMessage } from "@t3tools/client-runtime/state/att
 import { observeResize } from "~/lib/observeResize";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
+import { forkFeatures } from "~/forkFeatures";
 
 type SavedCaptureArtifact = Pick<
   DesktopPreviewScreenshotArtifact | SavedBrowserRecording,
@@ -552,7 +553,9 @@ export function PreviewView({
         ...(nativeServerTab && previewBridge
           ? {
               openDevTools: desktopCall(previewBridge.openDevTools),
-              toggleNativePictureInPicture: () => handleNativePictureInPicture(),
+              ...(forkFeatures.floatingPreview
+                ? { toggleNativePictureInPicture: () => handleNativePictureInPicture() }
+                : {}),
               ...(canFindInPage ? { find: handleFind } : {}),
             }
           : {}),
@@ -576,7 +579,9 @@ export function PreviewView({
               ?.clearCache(threadRef.environmentId, activeProfileId)
               .catch(() => undefined),
           openDevTools: desktopCall(previewBridge.openDevTools),
-          toggleNativePictureInPicture: () => handleNativePictureInPicture(),
+          ...(forkFeatures.floatingPreview
+            ? { toggleNativePictureInPicture: () => handleNativePictureInPicture() }
+            : {}),
           ...(canFindInPage ? { find: handleFind } : {}),
         }
       : null;
@@ -1023,7 +1028,9 @@ export function PreviewView({
         captureDisabled={!desktopOverlay || isUnreachable}
         recording={recordingRuntimeTabId !== null}
         onPictureInPicture={
-          tabId && (isServerTab || previewBridge) ? handlePictureInPicture : undefined
+          forkFeatures.floatingPreview && tabId && (isServerTab || previewBridge)
+            ? handlePictureInPicture
+            : undefined
         }
         pictureInPictureDisabled={
           showEmptyState || isUnreachable || (!isServerTab && !desktopOverlay?.hasWebContents)
