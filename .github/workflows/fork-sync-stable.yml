@@ -1,14 +1,17 @@
-# Keeps this fork's feature branch on top of upstream's latest *stable* release
-# and publishes a macOS build of it as a release in this fork.
+# Keeps this fork's feature branch on top of upstream's latest release and
+# publishes a macOS build of it as a release in this fork.
 #
 # 1. Syncs the fork's main with pingdotgg/t3code main.
-# 2. Merges the newest stable upstream tag (vX.Y.Z, never nightly or preview)
-#    into feat/detach-right-panel. Conflicting hunks keep this branch's side,
+# 2. Merges the newest upstream tag of the chosen channel into
+#    feat/detach-right-panel: stable (vX.Y.Z) by default, or nightly
+#    (vX.Y.Z-nightly.YYYYMMDD.N) when the UPSTREAM_CHANNEL repository variable or
+#    the run's channel input says so. Conflicting hunks keep this branch's side,
 #    so the fork's features survive; the auto-resolved files are listed in the
 #    run summary and the merge commit.
-# 3. Typechecks and runs the fork features' tests before pushing anything.
+# 3. Regenerates translation catalogs, then runs upstream's checks (format,
+#    lint, types) and the fork features' tests before pushing anything.
 # 4. Builds an unsigned macOS (Apple silicon) app and publishes it as the
-#    release "fork-vX.Y.Z" in this fork.
+#    release "fork-<tag>" in this fork; nightly builds are prereleases.
 #
 # Scheduled runs only fire from the default branch, so this fork's default
 # branch is feat/detach-right-panel. Pushing a merge that touches upstream's
@@ -22,8 +25,12 @@ on:
     - cron: "23 */6 * * *"
   workflow_dispatch:
     inputs:
+      channel:
+        description: "Upstream channel: stable or nightly. Empty uses the UPSTREAM_CHANNEL variable, or stable."
+        required: false
+        type: string
       tag:
-        description: "Upstream stable tag to merge (for example v0.1.11). Empty uses the latest stable release."
+        description: "Upstream tag to merge (for example v0.1.11). Empty uses the channel's latest release."
         required: false
         type: string
       force_build:
@@ -69,18 +76,33 @@ jobs:
               gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/$id/disable" || true
             done
 
-      - name: Resolve the upstream stable tag
+      - name: Resolve the upstream tag
         id: tag
         env:
           INPUT_TAG: ${{ inputs.tag }}
+          CHANNEL: ${{ inputs.channel || vars.UPSTREAM_CHANNEL || 'stable' }}
         run: |
-          tag="${INPUT_TAG:-$(gh api "repos/$UPSTREAM_REPOSITORY/releases/latest" --jq .tag_name)}"
-          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::$tag is not a stable release tag (vX.Y.Z)."
+          stable='^v[0-9]+\.[0-9]+\.[0-9]+$'
+          nightly='^v[0-9]+\.[0-9]+\.[0-9]+-nightly\.[0-9]{8}\.[0-9]+$'
+          case "$CHANNEL" in
+            stable) pattern="$stable" ;;
+            nightly) pattern="$nightly" ;;
+            *) echo "::error::Unknown channel $CHANNEL (use stable or nightly)."; exit 1 ;;
+          esac
+          if [[ -n "$INPUT_TAG" ]]; then
+            tag="$INPUT_TAG"
+          elif [[ "$CHANNEL" == "stable" ]]; then
+            tag="$(gh api "repos/$UPSTREAM_REPOSITORY/releases/latest" --jq .tag_name)"
+          else
+            tag="$(gh api "repos/$UPSTREAM_REPOSITORY/releases?per_page=50" \
+              --jq '[.[] | select(.draft | not) | .tag_name | select(test("-nightly\\."))][0] // empty')"
+          fi
+          if [[ ! "$tag" =~ $pattern ]]; then
+            echo "::error::'$tag' is not a $CHANNEL release tag."
             exit 1
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "Upstream stable release: \`$tag\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "Upstream $CHANNEL release: \`$tag\`" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Sync the fork's main with upstream
         run: gh repo sync "$GITHUB_REPOSITORY" --branch main || echo "::warning::Could not sync main; continuing with the feature branch."
@@ -106,7 +128,7 @@ jobs:
             exit 0
           fi
 
-          message="Merge upstream stable $TAG into $FEATURE_BRANCH"
+          message="Merge upstream $TAG into $FEATURE_BRANCH"
           if git merge --no-ff --no-edit -m "$message" "$TAG"; then
             echo "merged=true" >> "$GITHUB_OUTPUT"
             echo "Merged $TAG with no conflicts." >> "$GITHUB_STEP_SUMMARY"
@@ -148,9 +170,22 @@ jobs:
       - uses: ./.github/actions/setup-ci-deps
         if: steps.merge.outputs.merged == 'true'
 
-      - name: Typecheck
+      # Merged catalogs can miss this fork's strings; regenerate them instead of failing the check.
+      - name: Regenerate translation catalogs
         if: steps.merge.outputs.merged == 'true'
-        run: vp run typecheck
+        run: |
+          (cd apps/web && vp run i18n:generate)
+          (cd apps/desktop && vp run i18n:generate)
+          vp fmt apps/web/src/i18n/translations apps/desktop/src/i18n/translations
+          if ! git diff --quiet -- apps/web/src/i18n apps/desktop/src/i18n; then
+            git add apps/web/src/i18n apps/desktop/src/i18n
+            git commit -q -m "Regenerate translation catalogs after merging upstream"
+          fi
+          vp run i18n:check
+
+      - name: Format, lint and typecheck
+        if: steps.merge.outputs.merged == 'true'
+        run: vpr check
 
       - name: Test the fork's features
         if: steps.merge.outputs.merged == 'true'
@@ -188,7 +223,7 @@ jobs:
           TAG: ${{ steps.tag.outputs.tag }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          title="Upstream sync of ${TAG:-the latest stable release} failed"
+          title="Upstream sync of ${TAG:-the latest release} failed"
           if ! gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "$title in:title" --json number --jq '.[0].number' | grep -q .; then
             gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" \
               --body "Merging \`${TAG}\` into \`$FEATURE_BRANCH\` failed and nothing was pushed. See $RUN_URL" || true
@@ -233,7 +268,13 @@ jobs:
             exit 1
           fi
           release="fork-$TAG"
-          notes="T3 Code $TAG from $UPSTREAM_REPOSITORY with this fork's features (detachable right panel, browser password manager).
+          # Nightly builds stay prereleases so the stable channel's "latest" release is unchanged.
+          if [[ "$TAG" == *-nightly.* ]]; then
+            release_flags=(--prerelease)
+          else
+            release_flags=(--latest)
+          fi
+          notes="T3 Code $TAG from $UPSTREAM_REPOSITORY with this fork's features (detachable right panel, browser password manager, links open in browser tabs; floating preview turned off).
 
           Unsigned build for Apple silicon. After moving the app to Applications, run:
           \`xattr -cr \"/Applications/T3 Code (Asterisk).app\"\`"
@@ -241,5 +282,5 @@ jobs:
             gh release upload "$release" "${assets[@]}" --clobber
           else
             gh release create "$release" "${assets[@]}" --target "$SHA" \
-              --title "T3 Code $TAG (fork)" --notes "$notes" --latest
+              --title "T3 Code $TAG (fork)" --notes "$notes" "${release_flags[@]}"
           fi
