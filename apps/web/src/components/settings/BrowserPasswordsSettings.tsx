@@ -72,7 +72,7 @@ export function BrowserPasswordsSetting({ disabled }: { readonly disabled: boole
       .catch(() => {
         if (cancelled) return;
         setEntries([]);
-        toastManager.add({ type: "error", title: gt("Could not read saved passwords") });
+        toastManager.add({ type: "error", title: gt`Could not read saved passwords` });
       });
     return () => {
       cancelled = true;
@@ -94,12 +94,11 @@ export function BrowserPasswordsSetting({ disabled }: { readonly disabled: boole
     } catch {
       toastManager.add({
         type: "error",
-        title: gt("Could not save the password"),
-        description: gt("The system keychain must be available to store passwords."),
+        title: gt`Could not save the password`,
+        description: gt`The system keychain must be available to store passwords.`,
       });
-    } finally {
-      setSaving(false);
     }
+    setSaving(false);
   };
 
   const remove = async (entry: BrowserPasswordEntry) => {
@@ -108,7 +107,7 @@ export function BrowserPasswordsSetting({ disabled }: { readonly disabled: boole
       await passwordsBridge.remove(entry.id);
       setEntries((current) => (current ?? []).filter((candidate) => candidate.id !== entry.id));
     } catch {
-      toastManager.add({ type: "error", title: gt("Could not delete the password") });
+      toastManager.add({ type: "error", title: gt`Could not delete the password` });
     }
     setPendingRemoval(null);
   };
@@ -127,9 +126,7 @@ export function BrowserPasswordsSetting({ disabled }: { readonly disabled: boole
     <SettingsRow
       {...searchableSetting("browser-passwords")}
       devicePreference
-      description={gt(
-        "The in-app browser fills these logins. A domain also fills its subdomains; a localhost entry with a port fills only that port.",
-      )}
+      description={gt`The in-app browser fills these logins. A domain also fills its subdomains; a localhost entry with a port fills only that port.`}
       control={
         <Button
           size="sm"
@@ -158,7 +155,7 @@ export function BrowserPasswordsSetting({ disabled }: { readonly disabled: boole
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm text-foreground">{entry.site}</div>
                   <div className="truncate text-muted-foreground text-xs">
-                    {entry.username || gt("No username")}
+                    {entry.username || gt`No username`}
                   </div>
                 </div>
                 <span className="max-w-40 truncate font-mono text-muted-foreground text-xs">
@@ -167,7 +164,7 @@ export function BrowserPasswordsSetting({ disabled }: { readonly disabled: boole
                 <Button
                   size="icon-xs"
                   variant="ghost-muted"
-                  aria-label={revealed ? gt("Hide password") : gt("Show password")}
+                  aria-label={revealed ? gt`Hide password` : gt`Show password`}
                   onClick={() => toggleReveal(entry.id)}
                 >
                   {revealed ? <EyeOffIcon /> : <EyeIcon />}
@@ -179,7 +176,7 @@ export function BrowserPasswordsSetting({ disabled }: { readonly disabled: boole
                         size="icon-xs"
                         variant="ghost-muted"
                         disabled={writesDisabled}
-                        aria-label={gt("{site} options", { site: entry.site })}
+                        aria-label={gt`${{ site: entry.site }} options`}
                       />
                     }
                   >
@@ -228,7 +225,7 @@ export function BrowserPasswordsSetting({ disabled }: { readonly disabled: boole
         <AlertDialogPopup>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {gt("Delete the password for {site}?", { site: pendingRemoval?.site ?? "" })}
+              {gt`Delete the password for ${{ site: pendingRemoval?.site ?? "" }}?`}
             </AlertDialogTitle>
             <AlertDialogDescription>
               <T>The in-app browser will stop filling this login.</T>
@@ -267,14 +264,14 @@ function BrowserPasswordDialog(props: {
   const valid = normalizedSite !== null && draft.password !== "";
   const siteHint =
     draft.site.trim() === ""
-      ? gt("A domain such as github.com, or localhost:3000 for a local dev server.")
+      ? gt`A domain such as github.com, or localhost:3000 for a local dev server.`
       : site === null
-        ? gt("Enter a domain or a localhost address.")
+        ? gt`Enter a domain or a localhost address.`
         : site.host === "localhost"
           ? site.port === null
-            ? gt("Fills localhost pages on every port.")
-            : gt("Fills localhost pages on port {port} only.", { port: site.port })
-          : gt("Fills {host} and its subdomains.", { host: site.host });
+            ? gt`Fills localhost pages on every port.`
+            : gt`Fills localhost pages on port ${{ port: site.port }} only.`
+          : gt`Fills ${{ host: site.host }} and its subdomains.`;
 
   return (
     <Dialog
@@ -292,7 +289,7 @@ function BrowserPasswordDialog(props: {
           }}
         >
           <DialogHeader>
-            <DialogTitle>{props.draft.id ? gt("Edit password") : gt("Add password")}</DialogTitle>
+            <DialogTitle>{props.draft.id ? gt`Edit password` : gt`Add password`}</DialogTitle>
             <DialogDescription>
               <T>Saved on this device and encrypted with the system keychain.</T>
             </DialogDescription>
@@ -363,7 +360,7 @@ function BrowserPasswordDialog(props: {
                     type="button"
                     size="icon-sm"
                     variant="ghost"
-                    aria-label={showPassword ? gt("Hide password") : gt("Show password")}
+                    aria-label={showPassword ? gt`Hide password` : gt`Show password`}
                     onClick={() => setShowPassword((current) => !current)}
                   >
                     {showPassword ? <EyeOffIcon /> : <EyeIcon />}

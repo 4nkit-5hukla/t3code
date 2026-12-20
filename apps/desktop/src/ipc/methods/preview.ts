@@ -8,6 +8,7 @@ import {
   DesktopPreviewFindInPageInputSchema,
   DesktopPreviewNavigateInputSchema,
   DesktopPreviewRecordingArtifactSchema,
+  DesktopPreviewReadArtifactInputSchema,
   DesktopPreviewRecordingSaveInputSchema,
   DesktopPreviewRegisterWebviewInputSchema,
   DesktopPreviewScreenshotArtifactSchema,
@@ -41,6 +42,7 @@ import * as Schema from "effect/Schema";
 import * as Option from "effect/Option";
 import * as NodeURL from "node:url";
 
+import * as DesktopEnvironment from "../../app/DesktopEnvironment.ts";
 import * as ElectronWindow from "../../electron/ElectronWindow.ts";
 import * as BrowserImport from "../../preview/BrowserImport/BrowserImport.ts";
 import * as PreviewPasswordVault from "../../preview/PasswordVault.ts";
@@ -66,8 +68,17 @@ export const installPreviewEventForwarding = Effect.fn(
   yield* manager.subscribePointerEvents((event) =>
     electronWindow.sendAll(IpcChannels.PREVIEW_POINTER_EVENT_CHANNEL, event),
   );
-  yield* manager.subscribeOpenLinks((event) =>
-    electronWindow.sendAll(IpcChannels.PREVIEW_OPEN_LINK_CHANNEL, event),
+  yield* manager.subscribeOpenLinks(
+    Effect.fn("desktop.ipc.preview.forwardOpenLink")(function* (event, host) {
+      // Every window would otherwise open the same tab; only the app window showing the page does.
+      // A page in a pop-out has no app preload of its own, so every window hears about it.
+      const owner = host ? yield* electronWindow.mainForSender(host.id) : Option.none();
+      if (Option.isSome(owner)) {
+        owner.value.webContents.send(IpcChannels.PREVIEW_OPEN_LINK_CHANNEL, event);
+        return;
+      }
+      yield* electronWindow.sendAll(IpcChannels.PREVIEW_OPEN_LINK_CHANNEL, event);
+    }),
   );
   yield* manager.subscribeFindResults((event) =>
     electronWindow.sendAll(IpcChannels.PREVIEW_FIND_RESULT_CHANNEL, event),
@@ -366,6 +377,7 @@ const getPreviewConfig = DesktopIpc.makeIpcMethod({
   }) {
     const manager = yield* PreviewManager.PreviewManager;
     const tunnel = yield* LoopbackTunnel.LoopbackTunnel;
+    const environment = yield* DesktopEnvironment.DesktopEnvironment;
     const { scope, persistent, namespace } = resolvePartitionScope(environmentId, profileId);
     // Session creation installs UA and permission handlers before a guest can attach.
     const session = yield* manager.getBrowserSession(scope, persistent, namespace);
@@ -374,7 +386,7 @@ const getPreviewConfig = DesktopIpc.makeIpcMethod({
     return {
       partition: yield* manager.getBrowserPartition(scope, persistent, namespace),
       webPreferences: PREVIEW_WEBVIEW_PREFERENCES,
-      preloadUrl: NodeURL.pathToFileURL(`${__dirname}/preview-pick-preload.cjs`).href,
+      preloadUrl: NodeURL.pathToFileURL(environment.previewPickPreloadPath).href,
     };
   }),
 });
@@ -566,6 +578,16 @@ const copyArtifactToClipboard = DesktopIpc.makeIpcMethod({
   }),
 });
 
+const readArtifact = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.PREVIEW_READ_ARTIFACT_CHANNEL,
+  payload: DesktopPreviewReadArtifactInputSchema,
+  result: Schema.Uint8Array,
+  handler: Effect.fn("desktop.ipc.preview.readArtifact")(function* ({ artifactId, maxBytes }) {
+    const manager = yield* PreviewManager.PreviewManager;
+    return yield* manager.readArtifact(artifactId, maxBytes);
+  }),
+});
+
 const saveRecording = DesktopIpc.makeIpcMethod({
   channel: IpcChannels.PREVIEW_RECORDING_SAVE_CHANNEL,
   payload: DesktopPreviewRecordingSaveInputSchema,
@@ -614,6 +636,7 @@ export const methods = [
   captureScreenshot,
   revealArtifact,
   copyArtifactToClipboard,
+  readArtifact,
   openPictureInPicture,
   closePictureInPicture,
   startRecording,

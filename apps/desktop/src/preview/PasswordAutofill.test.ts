@@ -1,12 +1,8 @@
 import { afterEach, beforeAll, expect, it, vi } from "vite-plus/test";
 
-const credentials = vi.hoisted(() => ({
+const credentials = {
   list: [] as Array<{ username: string; password: string }>,
-}));
-
-vi.mock("electron", () => ({
-  ipcRenderer: { invoke: async () => credentials.list },
-}));
+};
 
 const shadowRoots: ShadowRoot[] = [];
 
@@ -22,7 +18,8 @@ beforeAll(async () => {
     shadowRoots.push(root);
     return root;
   };
-  await import("./PasswordAutofill.ts");
+  const { installPasswordAutofill } = await import("./PasswordAutofill.ts");
+  installPasswordAutofill(async () => credentials.list);
 });
 
 afterEach(() => {

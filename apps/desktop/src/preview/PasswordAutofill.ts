@@ -1,7 +1,5 @@
-// @effect-diagnostics globalTimers:off - This isolated Electron preload does not run inside an Effect runtime.
-import { ipcRenderer } from "electron";
+// oxlint-disable effecttsgo/global-timers -- This isolated Electron preload does not run inside an Effect runtime.
 
-import { PASSWORD_AUTOFILL_LOOKUP_CHANNEL } from "./GuestProtocol.ts";
 import {
   handlePickerKey,
   hidePicker,
@@ -37,9 +35,11 @@ let dismissedField: HTMLInputElement | null = null;
 // Set while the script writes fields, so its own input events do not reopen the list.
 let filling = false;
 
+// Asks the desktop main process for this page's saved logins; set by `installPasswordAutofill`.
+let requestCredentials: () => Promise<unknown> = async () => [];
+
 function lookupCredentials(): Promise<ReadonlyArray<Credential>> {
-  credentials ??= ipcRenderer
-    .invoke(PASSWORD_AUTOFILL_LOOKUP_CHANNEL)
+  credentials ??= requestCredentials()
     .then((result: unknown) =>
       Array.isArray(result)
         ? result.filter(
@@ -261,8 +261,12 @@ function install() {
   });
 }
 
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", install, { once: true });
-} else {
-  install();
+/** Starts filling saved logins on this page; `lookup` returns the logins for its origin. */
+export function installPasswordAutofill(lookup: () => Promise<unknown>): void {
+  requestCredentials = lookup;
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", install, { once: true });
+  } else {
+    install();
+  }
 }
