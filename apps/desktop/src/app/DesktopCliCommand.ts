@@ -744,7 +744,9 @@ export const make = Effect.gen(function* () {
           const other = path.join(directory, name);
           const present =
             (yield* exists(other)) || Option.isSome(yield* fs.readLink(other).pipe(Effect.option));
-          if (present && (windows || !(yield* isOurLink(other)))) {
+          // This fork runs beside the official app: a t3 linked to another T3 home stays its own.
+          const target = Option.getOrUndefined(yield* fs.readLink(other).pipe(Effect.option));
+          if (present && (windows || !(yield* isOurLink(other)) || target !== launcher)) {
             return yield* logInfo("left the t3 command to Settings beside another t3", { other });
           }
         }

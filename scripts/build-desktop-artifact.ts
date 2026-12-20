@@ -3026,11 +3026,9 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
           },
         ],
       },
+      // The fork leaves t3code links to the official app: macOS hands a scheme to the app it saw
+      // last, so declaring it here would send the official app's sign-in callbacks to this one.
       protocols: [
-        {
-          name: "T3 Code",
-          schemes: ["t3code", "t3code-dev"],
-        },
         {
           name: "Web site URL",
           schemes: ["http", "https"],
